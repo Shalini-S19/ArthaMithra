@@ -1,4 +1,8 @@
 
+// =====================================
+// ARTHAMITRA - LANGUAGE SYSTEM
+// =====================================
+
 let strings = {};
 let currentLang = localStorage.getItem("lang") || "en";
 
@@ -9,95 +13,85 @@ function lookup(path) {
     );
 }
 
-function t(path, fallback = "") {
+window.t = function (path, fallback = "") {
     const value = lookup(path);
+
     return value !== undefined && value !== null
         ? value
         : (fallback || path);
-}
+};
 
-async function setLang(lang) {
+window.setLang = async function (lang) {
     if (!["en", "kn"].includes(lang)) {
         lang = "en";
     }
 
     try {
-        const response = await fetch(`/i18n/${lang}.json`);
+        const response = await fetch("/i18n/" + lang + ".json");
 
         if (!response.ok) {
-            throw new Error("Translation file not found");
+            throw new Error("Language file not found.");
         }
 
-        const translations = await response.json();
-
-        strings = translations;
+        strings = await response.json();
         currentLang = lang;
 
         document.documentElement.lang = lang;
 
-        document.querySelectorAll("[data-i18n]").forEach(el => {
-            const value = t(el.dataset.i18n);
-
-            if (value !== el.dataset.i18n) {
-                el.textContent = value;
-            }
+        document.querySelectorAll("[data-i18n]").forEach(element => {
+            element.textContent = window.t(element.dataset.i18n);
         });
 
-        document.querySelectorAll("[data-i18n-placeholder]").forEach(el => {
-            el.placeholder = t(el.dataset.i18nPlaceholder);
+        document.querySelectorAll("[data-i18n-placeholder]").forEach(element => {
+            element.placeholder = window.t(
+                element.dataset.i18nPlaceholder
+            );
         });
 
-        document.querySelectorAll("[data-i18n-option]").forEach(el => {
-            el.textContent = t(el.dataset.i18nOption);
+        document.querySelectorAll("[data-i18n-title]").forEach(element => {
+            element.title = window.t(element.dataset.i18nTitle);
         });
 
-        document.querySelectorAll("[data-i18n-title]").forEach(el => {
-            el.title = t(el.dataset.i18nTitle);
+        document.querySelectorAll("[data-language-selector]").forEach(element => {
+            element.value = lang;
         });
 
-        document.querySelectorAll("[data-i18n-value]").forEach(el => {
-            el.value = t(el.dataset.i18nValue);
+        const selectors = [
+            "dashboardLanguage",
+            "financeLanguage",
+            "regLanguage"
+        ];
+
+        selectors.forEach(id => {
+            const element = document.getElementById(id);
+            if (element) element.value = lang;
         });
-
-        document.querySelectorAll("[data-language-selector]").forEach(selector => {
-            selector.value = lang;
-        });
-
-        const dashboardSelector = document.getElementById("dashboardLanguage");
-
-        if (dashboardSelector) {
-            dashboardSelector.value = lang;
-        }
-
-        const financeSelector = document.getElementById("financeLanguage");
-
-        if (financeSelector) {
-            financeSelector.value = lang;
-        }
 
         localStorage.setItem("lang", lang);
 
         document.dispatchEvent(
             new CustomEvent("languageChanged", {
-                detail: { lang }
+                detail: { lang: lang }
             })
         );
 
-        console.log("Language changed to:", lang);
+        console.log("Language loaded:", lang);
+
+        return true;
 
     } catch (error) {
-        console.error("Language error:", error);
-        alert("Unable to load language. Please try again.");
+        console.error("Language loading error:", error);
+        return false;
     }
-}
+};
 
-function getCurrentLanguage() {
+window.getCurrentLanguage = function () {
     return currentLang;
-}
+};
 
 async function initializeLanguage() {
     const savedLang = localStorage.getItem("lang") || "en";
-    await setLang(savedLang);
+    await window.setLang(savedLang);
 }
 
 if (document.readyState === "loading") {
