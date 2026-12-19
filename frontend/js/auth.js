@@ -1,108 +1,166 @@
 
+// =====================================
+// ARTHAMITRA - AUTHENTICATION
+// =====================================
+
 function authText(key, fallback) {
-    return typeof t === "function" ? t("auth." + key, fallback) : fallback;
+    if (typeof window.t === "function") {
+        return window.t("auth." + key, fallback);
+    }
+    return fallback;
 }
 
-function showAuth(type) {
+// Switch between Login and Register
+window.showAuth = function (type) {
     const loginForm = document.getElementById("loginForm");
     const registerForm = document.getElementById("registerForm");
+    const loginTab = document.getElementById("loginTab");
+    const registerTab = document.getElementById("registerTab");
+    const message = document.getElementById("message");
 
-    loginForm.hidden = type !== "login";
-    registerForm.hidden = type !== "register";
+    if (!loginForm || !registerForm) return;
 
-    document.getElementById("loginTab").classList.toggle("active", type === "login");
-    document.getElementById("registerTab").classList.toggle("active", type === "register");
+    const isLogin = type === "login";
 
-    document.getElementById("message").textContent = "";
-}
+    loginForm.hidden = !isLogin;
+    registerForm.hidden = isLogin;
 
+    loginTab?.classList.toggle("active", isLogin);
+    registerTab?.classList.toggle("active", !isLogin);
+
+    if (message) message.textContent = "";
+};
+
+// Display messages
 function showMessage(message, success = false) {
     const element = document.getElementById("message");
+
+    if (!element) return;
+
     element.textContent = message;
     element.style.color = success ? "#176b4b" : "#b42318";
 }
 
-// LOGIN
-document.getElementById("loginForm").addEventListener("submit", async function(event) {
-    event.preventDefault();
+// Login validation
+function validPhone(phone) {
+    return /^\d{10}$/.test(phone);
+}
 
-    const phone = document.getElementById("loginPhone").value.trim();
-    const pin = document.getElementById("loginPin").value.trim();
+function validPin(pin) {
+    return /^\d{4}$/.test(pin);
+}
 
-    if (!/^\d{10}$/.test(phone)) {
-        showMessage(authText("invalid_phone", "Please enter a valid 10-digit phone number."));
-        return;
-    }
+// Initialize forms safely
+function initializeAuth() {
+    const loginForm = document.getElementById("loginForm");
+    const registerForm = document.getElementById("registerForm");
 
-    if (!/^\d{4}$/.test(pin)) {
-        showMessage(authText("invalid_pin", "PIN must contain exactly 4 digits."));
-        return;
-    }
+    if (!loginForm || !registerForm) return;
 
-    try {
-        showMessage(authText("logging_in", "Logging in..."), true);
+    // LOGIN
+    loginForm.addEventListener("submit", async function (event) {
+        event.preventDefault();
 
-        await api("POST", "/api/login", {
-            phone: phone,
-            pin: pin
-        });
+        const phone = document.getElementById("loginPhone").value.trim();
+        const pin = document.getElementById("loginPin").value.trim();
 
-        showMessage(authText("login_success", "Login successful! Redirecting..."), true);
+        if (!validPhone(phone)) {
+            showMessage("Enter a valid 10-digit mobile number.");
+            return;
+        }
 
-        window.location.href = "dashboard.html";
+        if (!validPin(pin)) {
+            showMessage("PIN must contain exactly 4 digits.");
+            return;
+        }
 
-    } catch (error) {
-        showMessage(error.message || authText("login_error", "Login failed. Please try again."));
-    }
-});
+        try {
+            showMessage("Logging in...", true);
 
-// REGISTER
-document.getElementById("registerForm").addEventListener("submit", async function(event) {
-    event.preventDefault();
+            const result = await window.api("POST", "/api/login", {
+                phone: phone,
+                pin: pin
+            });
 
-    const name = document.getElementById("regName").value.trim();
-    const phone = document.getElementById("regPhone").value.trim();
-    const pin = document.getElementById("regPin").value.trim();
-    const language = document.getElementById("regLanguage").value;
-    const age = Number(document.getElementById("regAge").value);
-    const gender = document.getElementById("regGender").value;
-    const bank = document.getElementById("regBank").value;
-    const insurance = document.getElementById("regInsurance").value;
+            if (result.ok) {
+                showMessage("Login successful! Redirecting...", true);
+                window.location.href = "/dashboard.html";
+            } else {
+                showMessage("Login failed. Please try again.");
+            }
 
-    if (!/^\d{10}$/.test(phone)) {
-        showMessage(authText("invalid_phone", "Please enter a valid 10-digit phone number."));
-        return;
-    }
+        } catch (error) {
+            showMessage(error.message || "Unable to login. Please try again.");
+        }
+    });
 
-    if (!/^\d{4}$/.test(pin)) {
-        showMessage(authText("invalid_pin", "PIN must contain exactly 4 digits."));
-        return;
-    }
+    // REGISTER
+    registerForm.addEventListener("submit", async function (event) {
+        event.preventDefault();
 
-    if (!Number.isInteger(age) || age < 18 || age > 120) {
-        showMessage(authText("invalid_age", "Please enter a valid age."));
-        return;
-    }
+        const name = document.getElementById("regName").value.trim();
+        const phone = document.getElementById("regPhone").value.trim();
+        const pin = document.getElementById("regPin").value.trim();
+        const language = document.getElementById("regLanguage").value;
+        const age = Number(document.getElementById("regAge").value);
+        const gender = document.getElementById("regGender").value;
+        const bank = document.getElementById("regBank").value;
+        const insurance = document.getElementById("regInsurance").value;
 
-    try {
-        showMessage(authText("registering", "Creating your account..."), true);
+        if (!name) {
+            showMessage("Please enter your name.");
+            return;
+        }
 
-        await api("POST", "/api/register", {
-            name: name,
-            phone: phone,
-            pin: pin,
-            language: language,
-            age: age,
-            gender: gender,
-            has_bank_account: bank,
-            has_insurance: insurance
-        });
+        if (!validPhone(phone)) {
+            showMessage("Enter a valid 10-digit mobile number.");
+            return;
+        }
 
-        showMessage(authText("register_success", "Registration successful! Redirecting..."), true);
+        if (!validPin(pin)) {
+            showMessage("PIN must contain exactly 4 digits.");
+            return;
+        }
 
-        window.location.href = "dashboard.html";
+        if (!Number.isInteger(age) || age < 18 || age > 120) {
+            showMessage("Please enter a valid age.");
+            return;
+        }
 
-    } catch (error) {
-        showMessage(error.message || authText("register_error", "Registration failed. Please try again."));
-    }
-});
+        if (!gender || !bank || !insurance) {
+            showMessage("Please complete all registration fields.");
+            return;
+        }
+
+        try {
+            showMessage("Creating your account...", true);
+
+            const result = await window.api("POST", "/api/register", {
+                name: name,
+                phone: phone,
+                pin: pin,
+                language: language,
+                age: age,
+                gender: gender === "prefer_not" ? null : gender,
+                has_bank_account: bank === "yes",
+                has_insurance: insurance === "yes"
+            });
+
+            if (result.ok) {
+                showMessage("Registration successful! Redirecting...", true);
+                window.location.href = "/dashboard.html";
+            } else {
+                showMessage("Registration failed. Please try again.");
+            }
+
+        } catch (error) {
+            showMessage(error.message || "Unable to register. Please try again.");
+        }
+    });
+}
+
+if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initializeAuth);
+} else {
+    initializeAuth();
+}
